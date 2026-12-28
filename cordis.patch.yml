@@ -1,0 +1,5 @@
+# Mounts the balance-widget row into the profile plugin roster.
+- insert:
+    - id: balance-widget
+      name: 'dsh-balance-widget'
+      config: {}

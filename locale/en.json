@@ -1,0 +1,26 @@
+{
+  "meta": {
+    "title": "Balance widget",
+    "description": "Adds a compact widget to the session header, to the right of the Team view button: the DeepSeek account balance converted from CNY to RUB at the current day's Central Bank of Russia rate, and the current session's estimated cost including subagent and team sessions. Click the widget to open a popover with the balance and its source, the rate and its date, the session cost by model, and per-subagent costs labelled by member name or task title (not the session id). The cost is a local estimate from token usage at DeepSeek list prices, not a bill. The balance is read through the DSH credentials service or the signed-in DeepSeek account; no keys are stored. When no source is available the widget shows a dash.",
+    "detail": "docs/DETAIL.md"
+  },
+  "widget.title": "Account balance and session cost",
+  "widget.balance": "Balance",
+  "widget.rate": "CNY→RUB rate",
+  "widget.session": "Session",
+  "widget.sessionCost": "Session cost",
+  "widget.sessionCost.estimated": "Estimated",
+  "widget.subagentCosts": "Subagent costs",
+  "widget.subagent": "Subagent",
+  "widget.subtreeTotal": "Subtree total",
+  "widget.tokens": "Tokens",
+  "widget.source": "Source",
+  "widget.source.apikey": "API key",
+  "widget.source.account": "Account",
+  "widget.loading": "Loading…",
+  "widget.error": "Failed to load data",
+  "widget.retry": "Retry",
+  "widget.noData": "No data",
+  "widget.memberDepth": "Depth",
+  "widget.sessions": "Sessions"
+}
