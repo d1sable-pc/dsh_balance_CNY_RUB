@@ -1,8 +1,8 @@
 {
   "name": "dsh-balance-widget",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Session header widget: DeepSeek account balance converted from CNY to RUB at the current day’s CBR rate, plus the current session’s estimated cost including subagent sessions.",
+  "description": "Виджет в шапке сессии: баланс аккаунта DeepSeek, пересчитанный из юаней в рубли по курсу Банка России на текущий день, и оценка затрат текущей сессии вместе с сессиями субагентов.",
   "type": "module",
   "exports": {
     ".": "./index.js",
@@ -42,5 +42,13 @@
       ]
     }
   },
-  "license": "MIT"
+  "license": "MIT",
+  "homepage": "https://github.com/d1sable-pc/dsh_balance_CNY_RUB#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/d1sable-pc/dsh_balance_CNY_RUB.git"
+  },
+  "bugs": {
+    "url": "https://github.com/d1sable-pc/dsh_balance_CNY_RUB/issues"
+  }
 }

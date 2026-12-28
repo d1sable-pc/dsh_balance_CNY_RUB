@@ -1,10 +1,10 @@
 /**
- * Offline self-check for the balance-widget bundle. Runs under plain Node
- * without network access and exercises the pure core (core.js): DeepSeek
- * pricing (peak/off-peak, CN holidays), the usage→cost fold (dedup, retry,
- * fork inheritance, per-model breakdown), the parentSession subtree
- * traversal (parent+children, depth/node caps, cwd guard, cycles), and the
- * balance/rate response parsers.
+ * Офлайн-самопроверка бандла balance-widget. Работает под обычным Node
+ * без доступа к сети и проверяет чистое ядро (core.js): цены DeepSeek
+ * (пиковые/непиковые часы, праздники Китая), свёртку «использование → затраты»
+ * (дедупликация, повтор, наследование при форке, разбивка по моделям), обход
+ * поддерева parentSession (родитель и потомки, ограничения глубины/узлов,
+ * защита cwd, циклы) и парсеры ответов баланса/курса.
  */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -36,12 +36,12 @@ const approx = (actual, expected, epsilon = 1e-9) => {
   assert.ok(Math.abs(actual - expected) < epsilon, 'expected ≈ ' + expected + ', got ' + actual)
 }
 
-// Beijing clock anchors: Jan 5 2026 is a Monday, Jan 10 a Saturday,
-// Feb 16 a Monday inside the Spring Festival range.
-const peakMonday = Date.UTC(2026, 0, 5, 2, 0) // 10:00 Beijing, weekday
-const nightMonday = Date.UTC(2026, 0, 5, 23, 0) // 07:00 Beijing next day
-const saturdayNoon = Date.UTC(2026, 0, 10, 4, 0) // 12:00 Beijing, Saturday
-const holidayMonday = Date.UTC(2026, 1, 16, 2, 0) // 10:00 Beijing, holiday
+// Опорные моменты по пекинским часам: 5 января 2026 — понедельник, 10 января — суббота,
+// 16 февраля — понедельник внутри периода Праздника весны.
+const peakMonday = Date.UTC(2026, 0, 5, 2, 0) // 10:00 по Пекину, будний день
+const nightMonday = Date.UTC(2026, 0, 5, 23, 0) // 07:00 по Пекину следующего дня
+const saturdayNoon = Date.UTC(2026, 0, 10, 4, 0) // 12:00 по Пекину, суббота
+const holidayMonday = Date.UTC(2026, 1, 16, 2, 0) // 10:00 по Пекину, праздник
 
 const usageEvent = (usage, seq, time, extra = {}) => ({
   type: 'assistant/message',
@@ -62,7 +62,7 @@ const retryEvent = (turn, step, seq, time) => ({
   data: { turn, step },
 })
 
-// --- Pricing: billing phase --------------------------------------------------
+// --- Цены: фаза тарификации --------------------------------------------------
 
 try {
 
@@ -79,7 +79,7 @@ test('phaseAt: CN holiday 2026-02-16 is off-peak', () => {
   assert.equal(phaseAt(holidayMonday), 'offPeak')
 })
 
-// --- Pricing: model tables ---------------------------------------------------
+// --- Цены: таблицы моделей ---------------------------------------------------
 
 test('priceFor: deepseek v4 pro peak rate', () => {
   assert.deepEqual(priceFor('deepseek-v4-pro', 'peak'), V4_RATES.peak.pro)
@@ -94,7 +94,7 @@ test('priceFor: non-deepseek model falls back to the default', () => {
   assert.deepEqual(priceFor('anthropic-claude-4', 'peak'), DEFAULT_RATE)
 })
 
-// --- Usage→cost fold ----------------------------------------------------------
+// --- Свёртка «использование → затраты» ----------------------------------------------------------
 
 test('fold: peak pro pricing is exact', () => {
   const events = [
@@ -102,7 +102,7 @@ test('fold: peak pro pricing is exact', () => {
     usageEvent({ inputTokens: 1_000_000, outputTokens: 1000 }, 1, peakMonday),
   ]
   const view = foldCostView(events, 0)
-  approx(view.costCny, 9.027) // 1M·¥9 + 1k·¥27 per 1M
+  approx(view.costCny, 9.027) // 1 млн·¥9 + 1 тыс.·¥27 за 1 млн
   assert.equal(view.byModel.length, 1)
   assert.equal(view.byModel[0].model, 'deepseek-v4-pro')
   approx(view.byModel[0].costCny, 9.027)
@@ -116,7 +116,7 @@ test('fold: off-peak flash pricing', () => {
     usageEvent({ inputTokens: 1_000_000 }, 1, saturdayNoon),
   ]
   const view = foldCostView(events, 0)
-  approx(view.costCny, 1) // off-peak flash cacheMiss ¥1 per 1M
+  approx(view.costCny, 1) // непиковая flash, cacheMiss ¥1 за 1 млн
 })
 
 test('fold: legacy model pricing', () => {
@@ -125,7 +125,7 @@ test('fold: legacy model pricing', () => {
     usageEvent({ inputTokens: 1_000_000 }, 1, peakMonday),
   ]
   const view = foldCostView(events, 0)
-  approx(view.costCny, 1) // legacy cacheMiss ¥1 per 1M
+  approx(view.costCny, 1) // legacy, cacheMiss ¥1 за 1 млн
 })
 
 test('fold: identical (turn, step) usage is counted once', () => {
@@ -136,7 +136,7 @@ test('fold: identical (turn, step) usage is counted once', () => {
     usageEvent(usage, 2, peakMonday, { turn: 0, step: 0 }),
   ]
   const view = foldCostView(events, 0)
-  approx(view.costCny, 0.009) // 1000·¥9 per 1M, once
+  approx(view.costCny, 0.009) // 1000·¥9 за 1 млн, однократно
 })
 
 test('fold: a retried slot adds anew after llm/retry-started', () => {
@@ -148,7 +148,7 @@ test('fold: a retried slot adds anew after llm/retry-started', () => {
     usageEvent(usage, 3, peakMonday, { turn: 0, step: 0 }),
   ]
   const view = foldCostView(events, 0)
-  approx(view.costCny, 0.018) // both attempts counted
+  approx(view.costCny, 0.018) // обе попытки учтены
 })
 
 test('fold: fork-inherited events are not counted', () => {
@@ -172,7 +172,7 @@ test('fold: per-model breakdown covers both models', () => {
   assert.equal(view.byModel.length, 2)
   assert.deepEqual(view.models, ['deepseek-v4-pro', 'deepseek-v4-flash'])
   approx(view.byModel[0].costCny, 0.009)
-  approx(view.byModel[1].costCny, 0.002) // 2000·¥1 per 1M
+  approx(view.byModel[1].costCny, 0.002) // 2000·¥1 за 1 млн
   approx(view.costCny, 0.011)
 })
 
@@ -184,7 +184,7 @@ test('fold: title comes from the last session/title event', () => {
   assert.equal(foldTitle(events), 'Latest title')
 })
 
-// --- Subagent member labels ---------------------------------------------------
+// --- Метки участников-субагентов ---------------------------------------------------
 
 test('label: foldSubagentLabel returns the last descriptor label', () => {
   const events = [
@@ -225,7 +225,7 @@ test('label: memberLabelOf prefers the title over the subagent label', () => {
   assert.equal(memberLabelOf(null, null), null)
 })
 
-// --- Session subtree traversal ------------------------------------------------
+// --- Обход поддерева сессий ------------------------------------------------
 
 const record = (id, parentSession, options = {}) => ({
   header: {
@@ -292,9 +292,9 @@ test('subtree: children outside the root workspace are skipped', () => {
 })
 
 test('subtree: a duplicated record forming a cycle terminates and dedupes', () => {
-  // Each persisted header carries one parentSession, so a reachable cycle in
-  // the children graph implies corrupted/duplicated corpus rows: here session
-  // "a" appears once as child of "r" and once as child of "b" (a→b→a).
+  // У каждой сохранённой шапки один parentSession, поэтому достижимый цикл в
+  // графе потомков означает повреждённые/дублированные строки корпуса: здесь сессия
+  // "a" встречается и как дочерняя у "r", и как дочерняя у "b" (a→b→a).
   const records = [
     record('r', undefined),
     record('a', 'r', { createdAt: 1 }),
@@ -313,7 +313,7 @@ test('subtree: unknown root reports NO_ROOT', () => {
   assert.equal(result.code, 'NO_ROOT')
 })
 
-// --- Balance and rate response parsing -----------------------------------------
+// --- Разбор ответов баланса и курса -----------------------------------------
 
 test('pickBalanceInfo: non-zero CNY wallet wins over zero USD', () => {
   const infos = [
@@ -384,11 +384,11 @@ test('parseCbrXml: XML without CNY is null', () => {
   assert.equal(parseCbrXml(xml), null)
 })
 
-// --- Static UI and locale contract ---------------------------------------------
+// --- Статический контракт UI и локалей ---------------------------------------------
 
 const bundleDir = new URL('.', import.meta.url)
 const rawClientSource = readFileSync(new URL('./client.js', bundleDir), 'utf8')
-// Strip comments so the contract checks assert the styles, not the prose.
+// Удалить комментарии, чтобы проверки контракта проверяли стили, а не текст.
 const clientSource = rawClientSource.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '')
 const enDict = JSON.parse(readFileSync(new URL('./locale/en.json', bundleDir), 'utf8'))
 const ruDict = JSON.parse(readFileSync(new URL('./locale/ru.json', bundleDir), 'utf8'))

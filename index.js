@@ -1,20 +1,20 @@
 /**
- * Host half of the balance-widget bundle.
+ * Хостовая часть бандла balance-widget.
  *
- * Registers:
- * - a session projection `balanceWidgetCost` that folds token usage per (turn, step)
- *   and prices it in CNY at DeepSeek list prices (peak/off-peak by event time);
- *   the wire view (totals plus a per-model breakdown) is published to the client;
- * - a web route GET /plugins/balance-widget/snapshot serving the account balance
- *   (API-key road first, signed-in account road as fallback, better result wins),
- *   the current-day CNY→RUB (and USD→RUB) CBR rate with its date, and — when a
- *   `session` query parameter names a session — the aggregated cost of that
- *   session's whole parentSession subtree (subagents and team members), with
- *   cycle protection, depth/node caps, a 30 s cache, and bounded cold-log reads.
+ * Регистрирует:
+ * - проекцию сессии `balanceWidgetCost`, которая сворачивает использование токенов по (turn, step)
+ *   и оценивает его в CNY по прайс-листу DeepSeek (пиковые/непиковые часы по времени события);
+ *   представление для передачи (итоги и разбивка по моделям) публикуется клиенту;
+ * - веб-маршрут GET /plugins/balance-widget/snapshot, отдающий баланс аккаунта
+ *   (сначала путь по API-ключу, путь по авторизованному аккаунту как запасной вариант, побеждает лучший результат),
+ *   курс CNY→RUB (и USD→RUB) Банка России на текущий день с датой, а если
+ *   query-параметр `session` задаёт сессию — агрегированные затраты
+ *   всего поддерева parentSession этой сессии (субагенты и участники команды), с
+ *   защитой от циклов, ограничениями глубины/числа узлов, 30-секундным кешем и ограниченным числом чтений холодных журналов.
  *
- * No API keys are stored: the key road reads DEEPSEEK_API_KEY through the DSH
- * credentials service, the account road uses the optional deepseekAccount
- * service via ctx.get (never injected, so hosts without it still load).
+ * API-ключи не хранятся: путь по ключу читает DEEPSEEK_API_KEY через сервис учётных
+ * данных DSH, путь по аккаунту использует опциональный сервис deepseekAccount
+ * через ctx.get (не внедряется, поэтому хосты без него всё равно загружаются).
  */
 import { z } from 'zod'
 import {
@@ -36,18 +36,18 @@ import {
   parseCbrJsonPayload,
 } from './core.js'
 
-/** Cordis plugin identity. */
+/** Идентификатор плагина Cordis. */
 export const name = 'balance-widget'
 
-/** Services this plugin needs. */
+/** Сервисы, необходимые плагину. */
 export const inject = ['sessionProjections']
 
-/** Refetch the balance at most once per 30 s; the CBR rate at most once per hour. */
+/** Обновлять баланс не чаще раза в 30 с, курс Банка России — не чаще раза в час. */
 const BALANCE_TTL_MS = 30_000
 const RATE_TTL_MS = 3_600_000
 const ACCOUNT_TIMEOUT_MS = 15_000
 
-/** Subtree aggregation caps and cache. */
+/** Ограничения и кеш агрегации поддерева. */
 const SUBTREE_TTL_MS = 30_000
 const SUBTREE_MAX_DEPTH = 4
 const SUBTREE_MAX_NODES = 64
@@ -61,7 +61,7 @@ const finiteOrNull = (value) => {
   return Number.isFinite(number) ? number : null
 }
 
-// --- Session cost projection ------------------------------------------------
+// --- Проекция затрат сессии ------------------------------------------------
 
 const bucketShape = z.object({
   uncachedInputTokens: z.number(),
@@ -77,8 +77,8 @@ const tokenViewShape = z.object({
   output: z.number(),
 })
 
-// The live drive compares the two latest raw views by Object.is, so the view
-// reuses its result reference for an unchanged state.
+// Живой механизм проекции сравнивает два последних сырых представления через Object.is, поэтому
+// представление переиспользует ссылку на результат при неизменном состоянии.
 let viewCacheState = null
 let viewCacheValue = null
 
@@ -128,9 +128,9 @@ const costProjection = {
   stateVersion: 1,
 }
 
-// --- Account balance ---------------------------------------------------------
+// --- Баланс аккаунта ---------------------------------------------------------
 
-/** API-key road: DEEPSEEK_API_KEY credential → GET /user/balance. */
+/** Путь по API-ключу: учётные данные DEEPSEEK_API_KEY → GET /user/balance. */
 async function fetchApiKeyBalance(ctx) {
   let credentials = null
   try { credentials = ctx.get('credentials') ?? null } catch { credentials = null }
@@ -186,7 +186,7 @@ async function fetchApiKeyBalance(ctx) {
   }
 }
 
-/** Signed-in account road: optional deepseekAccount service (recharge + bonus wallets). */
+/** Путь по авторизованному аккаунту: опциональный сервис deepseekAccount (кошелёк пополнения + бонусные кошельки). */
 async function fetchAccountBalance(ctx) {
   let account = null
   try { account = typeof ctx.get === 'function' ? ctx.get('deepseekAccount') : null } catch { account = null }
@@ -197,7 +197,7 @@ async function fetchAccountBalance(ctx) {
   try {
     result = await Promise.race([
       account.getBalance({
-        version: 'balance-widget@0.2.0',
+        version: 'balance-widget@1.0.0',
         locale: 'en_US',
         timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
       }),
@@ -229,7 +229,7 @@ async function fetchAccountBalance(ctx) {
   }
 }
 
-// --- CBR exchange rate -------------------------------------------------------
+// --- Курс Банка России -------------------------------------------------------
 
 async function fetchCbrJson() {
   const response = await fetch(RATE_JSON_URL, {
@@ -244,7 +244,7 @@ async function fetchCbrXml() {
   const response = await fetch(RATE_XML_URL, { signal: AbortSignal.timeout(8000) })
   if (!response.ok) throw new Error('HTTP ' + response.status)
   const buffer = await response.arrayBuffer()
-  // The official XML is windows-1251: decode latin1 first, then re-encode bytes.
+  // Официальный XML в windows-1251: сначала декодировать latin1, затем перекодировать байты.
   const latin1 = new TextDecoder('latin1').decode(buffer)
   const bytes = Uint8Array.from(latin1, (character) => character.charCodeAt(0))
   const xml = new TextDecoder('windows-1251').decode(bytes)
@@ -253,7 +253,7 @@ async function fetchCbrXml() {
   return parsed
 }
 
-// --- Caches and the snapshot route --------------------------------------------
+// --- Кеши и маршрут снимка --------------------------------------------
 
 let balanceCache = { data: null, error: null, at: 0 }
 let balanceInflight = null
@@ -263,9 +263,9 @@ const getBalanceSnapshot = (ctx) => {
   if (balanceCache.data && now - balanceCache.at < BALANCE_TTL_MS) return Promise.resolve(balanceCache)
   if (balanceInflight !== null) return balanceInflight
   balanceInflight = (async () => {
-    // Both roads run in parallel: the key wallet can be a zero USD wallet while
-    // the signed-in account holds the real CNY balance (observed in this profile),
-    // so the better result wins instead of a strict road order.
+    // Оба пути выполняются параллельно: кошелёк по ключу может быть нулевым USD-кошельком,
+    // пока авторизованный аккаунт держит реальный баланс в CNY (наблюдалось в этом профиле),
+    // поэтому побеждает лучший результат, а не строгий порядок путей.
     const [keyResult, accountResult] = await Promise.all([fetchApiKeyBalance(ctx), fetchAccountBalance(ctx)])
     const result = preferBalance(keyResult, accountResult)
     balanceCache = result.ok
@@ -293,7 +293,7 @@ const getRateSnapshot = () => {
         data = await fetchCbrXml()
       } catch (xmlError) {
         error = 'rate unavailable: ' + String(jsonError && jsonError.message ? jsonError.message : jsonError).slice(0, 200) + '; XML: ' + String(xmlError && xmlError.message ? xmlError.message : xmlError).slice(0, 200)
-        data = rateCache.data // keep the last good rate
+        data = rateCache.data // сохранить последний удачный курс
       }
     }
     rateCache = { data, error, at: Date.now() }
@@ -302,21 +302,21 @@ const getRateSnapshot = () => {
   return rateInflight
 }
 
-// --- Subtree aggregation ------------------------------------------------------
+// --- Агрегация поддерева ------------------------------------------------------
 
 const subtreeCache = new Map()
 const subtreeInflight = new Map()
 const SUBTREE_CACHE_MAX_ENTRIES = 50
 
 /**
- * Aggregate the cost of a session and its whole parentSession subtree.
- * Live nodes are read from the in-memory projection state, cold nodes from
- * the projection cache; a node without a cached state is folded from its
- * validated log, bounded by SUBTREE_MAX_READS reads per request. Every member
- * also gets a display label: the session title first, then the subagent
- * descriptor label ('agent-teams:<team>:<member>' shortens to '<member>');
- * without either the client falls back to its localized "Subagent" word.
- * The result is cached for SUBTREE_TTL_MS per root.
+ * Агрегирует затраты сессии и всего её поддерева parentSession.
+ * Живые узлы читаются из состояния проекции в памяти, холодные — из
+ * кеша проекции; узел без кешированного состояния сворачивается из
+ * валидированного журнала, с ограничением SUBTREE_MAX_READS чтений на запрос. Каждому члену
+ * поддерева также назначается отображаемое имя: сначала заголовок сессии, затем метка
+ * дескриптора субагента ('agent-teams:<team>:<member>' сокращается до '<member>');
+ * без них клиент подставляет локализованное слово "Субагент".
+ * Результат кешируется на SUBTREE_TTL_MS для каждого корня.
  * @returns {{ ok: true, root: object|null, subtree: object } | { ok: false, code: string, error?: string }}
  */
 async function aggregateSubtree(ctx, rootId) {
@@ -374,8 +374,8 @@ async function aggregateSubtree(ctx, rootId) {
         if (cached.values.subagent !== undefined) {
           subagentLabel = subagentLabelOf(cached.values.subagent)
         } else if (readsUsed < SUBTREE_MAX_READS) {
-          // No 'subagent' checkpoint row for this session: fold the label from
-          // the validated log instead, under the same read budget.
+          // Для этой сессии нет контрольной строки 'subagent': метка сворачивается из
+          // валидированного журнала, в рамках того же бюджета чтений.
           readsUsed += 1
           try {
             const log = await query.readSession(header.id)
@@ -478,8 +478,8 @@ const getSubtreeCosts = (ctx, rootId) => {
 }
 
 /**
- * Register the cost projection and the balance/rate/subtree snapshot route.
- * @param {import('@deepseek-ai/cordis').Context} ctx - the profile-scoped context this plugin mounts on.
+ * Регистрирует проекцию затрат и маршрут снимка баланса, курса и поддерева.
+ * @param {import('@deepseek-ai/cordis').Context} ctx - контекст профиля, в котором монтируется плагин.
  */
 export function apply(ctx) {
   ctx.effect(() => ctx.sessionProjections.register(costProjection), 'balance-widget: cost projection')

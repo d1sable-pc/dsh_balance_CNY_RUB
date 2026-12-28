@@ -1,23 +1,23 @@
-![Balance widget in the session header](preview.svg)
+![Виджет баланса в шапке сессии](preview.svg)
 
-## What it shows
+## Что показывает
 
-The widget sits in the session header to the right of the Team view button. The chip shows:
+Виджет расположен в шапке сессии справа от кнопки Team view. Чип показывает:
 
-- the account balance in rubles, converted at the current day’s Central Bank of Russia CNY→RUB rate (falls back to the source currency when no rate is available);
-- the current session’s live estimated cost, also in rubles.
+- баланс аккаунта в рублях по курсу Банка России CNY→RUB на текущий день (если курса нет, — в исходной валюте);
+- живую оценку затрат текущей сессии, тоже в рублях.
 
-Clicking the chip opens a popover with:
+По клику открывается поповер:
 
-- the balance and its source (API key or signed-in account);
-- the CNY→RUB rate and its date;
-- the session cost with a per-model breakdown;
-- subagent and team-member costs (the whole parentSession subtree) with a subtree total.
+- баланс и его источник (ключ API или вход в аккаунт);
+- курс CNY→RUB и его дата;
+- затраты сессии с разбивкой по моделям;
+- затраты сессий субагентов и участников команд (всё поддерево `parentSession`) с итогом по поддереву.
 
-## How the cost is computed
+## Как считается стоимость
 
-Costs are a local estimate from token usage at DeepSeek list prices (peak/off-peak billing by event time, Chinese 2026 holidays all-day off-peak, legacy rates for retired models, a conservative default for other models). They are not a bill. The live projection covers the current session; cold subagent sessions are read from the projection cache or folded from their validated logs, with a 30-second cache, depth/node caps, and cycle protection.
+Затраты — локальная оценка по токенам и официальным ценам DeepSeek (пиковые и непиковые часы по времени события, китайские праздники 2026 года как непиковые весь день, старые тарифы для снятых с продажи моделей, консервативное значение по умолчанию для остальных моделей). Это не счёт. Живая проекция покрывает текущую сессию; холодные сессии субагентов читаются из кеша проекций или свёртываются из проверенных журналов, с кешем на 30 секунд, ограничениями глубины и числа узлов и защитой от циклов.
 
-## How the balance is read
+## Как читается баланс
 
-Both roads run in parallel: the DEEPSEEK_API_KEY credential through the DSH credentials service, and the signed-in DeepSeek account through the optional deepseekAccount service. The better result wins (non-zero over zero, CNY over USD). No keys are stored.
+Оба пути работают параллельно: учётные данные `DEEPSEEK_API_KEY` через сервис учётных данных DSH и вход в аккаунт DeepSeek через необязательный сервис `deepseekAccount`. Побеждает более полный результат (ненулевой вместо нулевого, CNY вместо USD). Ключи нигде не сохраняются.

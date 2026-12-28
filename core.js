@@ -1,8 +1,8 @@
 /**
- * Pure, dependency-free core of the balance-widget bundle: DeepSeek list
- * pricing, the usage→cost fold, session-subtree traversal, and the balance
- * and CBR-rate parsers. Import-free on purpose: the host plugin (index.js)
- * and the offline self-check (self-check.mjs) share exactly this behavior.
+ * Чистое ядро бандла balance-widget без зависимостей: прайс-лист DeepSeek,
+ * свёртка «использование → затраты», обход поддерева сессий и парсеры
+ * баланса и курса Банка России. Намеренно без импортов: хост-плагин (index.js)
+ * и офлайн-самопроверка (self-check.mjs) используют ровно это поведение.
  */
 
 export const BALANCE_URL = 'https://api.deepseek.com/user/balance'
@@ -11,7 +11,7 @@ export const RATE_XML_URL = 'https://www.cbr.ru/scripts/XML_daily.asp'
 
 export const round6 = (value) => Math.round(value * 1e6) / 1e6
 
-// --- Token buckets ----------------------------------------------------------
+// --- Корзины токенов ----------------------------------------------------------
 
 export const zeroBuckets = () => ({ uncachedInputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 0 })
 
@@ -53,10 +53,10 @@ export const phaseSub = (map, model, phase, buckets) => {
   return { ...map, [model]: { ...current, [phase]: subBuckets(current[phase], buckets) } }
 }
 
-// --- Pricing ----------------------------------------------------------------
+// --- Цены ----------------------------------------------------------------
 
-/** DeepSeek list prices, CNY per 1M tokens (api-docs.deepseek.com/quick_start/pricing,
- * 2026-09-10 revision; same values as dsh-api-dashboard 1.7.2 V4_RATES). */
+/** Прайс-лист DeepSeek, CNY за 1 млн токенов (api-docs.deepseek.com/quick_start/pricing,
+ * редакция 2026-09-10; те же значения, что в dsh-api-dashboard 1.7.2 V4_RATES). */
 export const V4_RATES = {
   peak: {
     flash: { cacheHit: 0.04, cacheMiss: 2, output: 8 },
@@ -68,13 +68,13 @@ export const V4_RATES = {
   },
 }
 
-/** Retired standard-priced DeepSeek models, kept for old sessions. */
+/** Снятые с продажи DeepSeek-модели со стандартной ценой, сохранены для старых сессий. */
 export const LEGACY_RATES = {
   'deepseek-chat': { cacheHit: 0.1, cacheMiss: 1, output: 2 },
   'deepseek-reasoner': { cacheHit: 0.2, cacheMiss: 2, output: 8 },
 }
 
-/** Conservative CNY fallback for models outside the DeepSeek table. */
+/** Консервативная запасная цена в CNY для моделей вне таблицы DeepSeek. */
 export const DEFAULT_RATE = { cacheHit: 0.1, cacheMiss: 1, output: 2 }
 
 export const priceFor = (model, phase) => {
@@ -86,7 +86,7 @@ export const priceFor = (model, phase) => {
   return DEFAULT_RATE
 }
 
-/** Chinese public holidays 2026: all-day off-peak per the official pricing page. */
+/** Государственные праздники Китая в 2026 году: весь день непиковые часы по официальной странице цен. */
 export const CN_HOLIDAY_RANGES_2026 = [
   ['2026-01-01', '2026-01-03'],
   ['2026-02-15', '2026-02-23'],
@@ -97,7 +97,7 @@ export const CN_HOLIDAY_RANGES_2026 = [
   ['2026-10-01', '2026-10-07'],
 ]
 
-/** Peak or off-peak DeepSeek billing phase at the given epoch milliseconds (Beijing time). */
+/** Пиковая или непиковая фаза тарификации DeepSeek на заданное время в миллисекундах эпохи (пекинское время). */
 export const phaseAt = (timestamp) => {
   const date = new Date(timestamp + 8 * 3600 * 1000)
   const weekday = date.getUTCDay()
@@ -108,7 +108,7 @@ export const phaseAt = (timestamp) => {
   return (hour >= 9 && hour < 12) || (hour >= 14 && hour < 18) ? 'peak' : 'offPeak'
 }
 
-/** The usage sample one event carries, mirroring dsh-api-dashboard usageOfEvent. */
+/** Выборка использования, которую несёт одно событие; повторяет usageOfEvent из dsh-api-dashboard. */
 export const usageOfEvent = (event) => {
   if (event.type === 'assistant/message' && event.data.usage !== undefined) return event.data.usage
   if (event.type !== 'assistant/message' && event.type !== 'assistant/attempt') return undefined
@@ -123,7 +123,7 @@ export const usageOfEvent = (event) => {
   return undefined
 }
 
-// --- Cost state fold ---------------------------------------------------------
+// --- Свёртка состояния затрат ---------------------------------------------------------
 
 export const initCostState = (inheritedEventCount) => ({
   currentModel: null,
@@ -140,7 +140,7 @@ export const applyCostEvent = (state, event) => {
     const turn = event.data?.turn
     const step = event.data?.step
     if (state.last !== null && state.last.turn === turn && state.last.step === step) {
-      // A retried attempt keeps its usage in the totals; the next attempt adds anew.
+      // Повторная попытка сохраняет своё использование в итогах; следующая попытка добавляется заново.
       return { ...state, last: null }
     }
     return state
@@ -163,7 +163,7 @@ export const applyCostEvent = (state, event) => {
   if (usage === undefined) {
     return modelChanged ? { ...state, currentModel: nextModel, currentProvider: nextProvider } : state
   }
-  // Fork-inherited usage belongs to the ancestor session, not this one.
+  // Унаследованное при форке использование относится к сессии-предку, а не к этой.
   if (state.inheritedEventCount > 0 && Number.isSafeInteger(event.seq) && event.seq < state.inheritedEventCount) {
     return modelChanged ? { ...state, currentModel: nextModel, currentProvider: nextProvider } : state
   }
@@ -224,7 +224,7 @@ const costOfModel = (state, model) => {
   return cost
 }
 
-/** The wire view of a folded cost state: totals plus a per-model breakdown. */
+/** Представление свёрнутого состояния затрат для клиента: итоги и разбивка по моделям. */
 export const viewCostState = (state) => {
   const order = Array.isArray(state.modelOrder) ? state.modelOrder : []
   const tokens = { uncachedInput: 0, cacheRead: 0, cacheWrite: 0, output: 0 }
@@ -244,14 +244,14 @@ export const viewCostState = (state) => {
   return { costCny: round6(costCny), currency: 'CNY', tokens, models: order, currentModel: state.currentModel, byModel }
 }
 
-/** Fold a raw event log into the cost wire view, mirroring the live projection exactly. */
+/** Сворачивает сырой журнал событий в представление затрат, точно повторяя живую проекцию. */
 export const foldCostView = (events, inheritedEventCount) => {
   let state = initCostState(inheritedEventCount)
   for (const event of events) state = applyCostEvent(state, event)
   return viewCostState(state)
 }
 
-/** Latest logged title text, or null. */
+/** Последний записанный текст заголовка или null. */
 export const foldTitle = (events) => {
   for (let i = events.length - 1; i >= 0; i -= 1) {
     const event = events[i]
@@ -262,7 +262,7 @@ export const foldTitle = (events) => {
   return null
 }
 
-/** Latest subagent/descriptor label from a raw event log, or null. */
+/** Последняя метка subagent/descriptor из сырого журнала событий или null. */
 export const foldSubagentLabel = (events) => {
   for (let i = events.length - 1; i >= 0; i -= 1) {
     const event = events[i]
@@ -274,11 +274,11 @@ export const foldSubagentLabel = (events) => {
 }
 
 /**
- * Short member name for a subagent descriptor label: the agent-teams form
- * 'agent-teams:<team>:<member>' renders as '<member>'; other labels pass
- * through unchanged.
- * @param {unknown} label - the raw descriptor label.
- * @returns {string|null} the display name, or null for an unusable label.
+ * Краткое имя участника для метки дескриптора субагента: форма agent-teams
+ * 'agent-teams:<team>:<member>' отображается как '<member>'; остальные метки
+ * передаются без изменений.
+ * @param {unknown} label - исходная метка дескриптора.
+ * @returns {string|null} отображаемое имя или null для непригодной метки.
  */
 export const formatSubagentLabel = (label) => {
   if (typeof label !== 'string' || label === '') return null
@@ -291,11 +291,11 @@ export const formatSubagentLabel = (label) => {
 }
 
 /**
- * Preferred member label: the session title first, then the subagent member
- * name. Null when neither exists; the client then falls back to its localized
- * "Subagent" word — never the session id.
- * @param {unknown} title - the session title projection value.
- * @param {unknown} subagentLabel - the subagent descriptor label.
+ * Предпочтительная метка участника: сначала заголовок сессии, затем имя
+ * участника-субагента. Null, если нет ни того, ни другого; тогда клиент
+ * подставляет локализованное слово "Субагент" — но никогда идентификатор сессии.
+ * @param {unknown} title - значение проекции заголовка сессии.
+ * @param {unknown} subagentLabel - метка дескриптора субагента.
  * @returns {string|null}
  */
 export const memberLabelOf = (title, subagentLabel) => {
@@ -303,22 +303,22 @@ export const memberLabelOf = (title, subagentLabel) => {
   return formatSubagentLabel(subagentLabel)
 }
 
-// --- Session subtree traversal ----------------------------------------------
+// --- Обход поддерева сессий ----------------------------------------------
 
 export const DEFAULT_SUBTREE_MAX_DEPTH = 4
 export const DEFAULT_SUBTREE_MAX_NODES = 64
 
 /**
- * Collect the parentSession subtree of a root session, breadth-first, from a
- * session-record corpus. Guards: a visited set stops any cycle or duplicated
- * record from looping; a depth cap stops deep chains; a node cap stops wide
- * trees (both report `truncated`); when the root has a cwd, children from a
- * different workspace are not traversed. Siblings are sorted by createdAt,
- * then id, so the result is deterministic.
- * @param {Array} records - corpus rows with a `header` (`id`, `parentSession`,
- *   optional `cwd`, `createdAt`, `origin`).
- * @param {string} rootId - the root session id.
- * @param {{ maxDepth?: number, maxNodes?: number }} options - traversal caps.
+ * Собирает поддерево parentSession корневой сессии в ширину из корпуса
+ * записей сессий. Защита: множество посещённых не даёт циклу или дубликату
+ * записи зациклиться; ограничение глубины останавливает глубокие цепочки;
+ * ограничение узлов — широкие деревья (оба выставляют `truncated`); если у
+ * корня задан cwd, дочерние из другого рабочего пространства не обходятся.
+ * Соседние узлы одного родителя сортируются по createdAt, затем по идентификатору, поэтому результат детерминирован.
+ * @param {Array} records - строки корпуса с `header` (`id`, `parentSession`,
+ *   опциональные `cwd`, `createdAt`, `origin`).
+ * @param {string} rootId - идентификатор корневой сессии.
+ * @param {{ maxDepth?: number, maxNodes?: number }} options - ограничения обхода.
  * @returns {{ ok: true, root: object, nodes: Array<{ record: object, depth: number }>, depthReached: number, truncated: boolean } | { ok: false, code: string }}
  */
 export const collectSubtree = (records, rootId, options = {}) => {
@@ -364,10 +364,10 @@ export const collectSubtree = (records, rootId, options = {}) => {
     if (children === undefined) continue
     for (const child of children) {
       const childId = child.header.id
-      if (visited.has(childId)) continue // cycle or duplicate: one node per session
+      if (visited.has(childId)) continue // цикл или дубликат: один узел на сессию
       const childDepth = current.depth + 1
       if (childDepth > maxDepth) { truncated = true; continue }
-      if (rootCwd !== undefined && child.header.cwd !== rootCwd) continue // workspace guard
+      if (rootCwd !== undefined && child.header.cwd !== rootCwd) continue // защита рабочего пространства
       if (nodes.length >= maxNodes) { truncated = true; break }
       visited.add(childId)
       nodes.push({ record: child, depth: childDepth })
@@ -378,7 +378,7 @@ export const collectSubtree = (records, rootId, options = {}) => {
   return { ok: true, root, nodes, depthReached, truncated }
 }
 
-// --- Balance parsing ----------------------------------------------------------
+// --- Разбор баланса ----------------------------------------------------------
 
 export const pickBalanceInfo = (infos) => {
   if (!Array.isArray(infos) || infos.length === 0) return null
@@ -392,8 +392,8 @@ export const pickBalanceInfo = (infos) => {
 }
 
 /**
- * Pick the better of two road results: a non-zero balance wins over zero,
- * a CNY wallet wins over USD, and on a tie the key road wins.
+ * Выбирает лучший из результатов двух путей: ненулевой баланс побеждает нулевой,
+ * кошелёк в CNY побеждает USD, а при равенстве побеждает путь по ключу.
  */
 export const preferBalance = (keyResult, accountResult) => {
   const score = (result) => {
@@ -408,9 +408,9 @@ export const preferBalance = (keyResult, accountResult) => {
   return accountResult
 }
 
-// --- CBR rate parsing ----------------------------------------------------------
+// --- Разбор курса Банка России ----------------------------------------------------------
 
-/** Parse a windows-1251 XML value like 12,3270. */
+/** Разбирает значение XML в windows-1251 вида 12,3270. */
 export const xmlNumber = (value) => {
   const number = Number(String(value).trim().replace(',', '.'))
   return Number.isFinite(number) ? number : null

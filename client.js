@@ -1,19 +1,19 @@
 /**
- * Client half of the balance-widget bundle, delivered through dsh.client.
+ * Клиентская часть бандла balance-widget, поставляемая через dsh.client.
  *
- * Renders a compact chip into the conversation.session.header.actions slot
- * at order 60 — to the right of the Team view button (order 50). The chip is
- * a solid accent pill (opaque in rest, hover, pressed and expanded states) so
- * it stands out against the header next to the transparent Team view text.
- * The chip polls the host snapshot route for the account balance and the
- * CNY→RUB CBR rate and reads the session cost live from the balanceWidgetCost
- * projection. Clicking the chip opens a popover (mounted in the shell.overlay
- * slot, a root-level portal) with an icon header, a large balance hero, the
- * rate and its date, the session cost by model, and the parentSession
- * subtree (subagent/team) costs labelled by member name or task title; the
- * popover closes on outside click and Escape and fits the viewport.
- * All colors come from --dsw-alias-* theme tokens (opaque surfaces only, no
- * backdrop-filter); all strings come from the en/ru locale dictionaries.
+ * Рендерит компактный чип в слот conversation.session.header.actions
+ * с порядком 60 — справа от кнопки Team view (порядок 50). Чип —
+ * сплошная акцентная капсула (непрозрачная в покое, при наведении, нажатии и
+ * раскрытии), поэтому выделяется в шапке рядом с прозрачным текстом Team view.
+ * Чип опрашивает хост-маршрут снимка для баланса аккаунта и курса
+ * CNY→RUB Банка России, а затраты сессии читает вживую из проекции balanceWidgetCost.
+ * Клик по чипу открывает поповер (монтируется в слот shell.overlay,
+ * портал на уровне корня) с шапкой-иконкой, крупным блоком баланса,
+ * курсом и его датой, затратами сессии по моделям и затратами поддерева
+ * parentSession (субагенты/команда) с метками по имени участника или заголовку задачи;
+ * поповер закрывается по клику снаружи и по Escape и вписывается в область просмотра.
+ * Все цвета берутся из токенов темы --dsw-alias-* (только непрозрачные поверхности, без
+ * backdrop-filter); все строки — из словарей локалей en/ru.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-balance-widget',
@@ -68,8 +68,8 @@ window.__ModuleLoader__.load({
       },
     }
 
-    // All surfaces are opaque theme tokens: no translucent alias backgrounds,
-    // no --dsw-menu-surface-fill, no backdrop-filter.
+    // Все поверхности — непрозрачные токены темы: никаких полупрозрачных alias-фонов,
+    // без --dsw-menu-surface-fill, без backdrop-filter.
     const STYLES = `
 [data-balance-widget].bw-chip {
   display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 28px;
@@ -91,7 +91,7 @@ window.__ModuleLoader__.load({
 .bw-chip-cost { color: var(--dsw-alias-label-secondary); }
 .bw-chip-skeleton { width: 48px; height: 12px; border-radius: 4px; background: var(--dsw-alias-interactive-bg-hover-solid); }
 
-/* Pressed/expanded/hover: a solid accent fill with on-color ink. */
+/* Нажатие/раскрытие/наведение: сплошная акцентная заливка с контрастным текстом. */
 [data-balance-widget].bw-chip[aria-expanded="true"],
 .bw-chip:active {
   background: var(--dsw-alias-button-info-fill);
@@ -134,7 +134,7 @@ window.__ModuleLoader__.load({
   outline-offset: 2px;
 }
 
-/* Popover: an opaque elevated card with an icon header and a balance hero. */
+/* Поповер: непрозрачная приподнятая карточка с шапкой-иконкой и блоком баланса. */
 .bw-popover {
   box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px;
   border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-lg);
@@ -167,9 +167,9 @@ window.__ModuleLoader__.load({
 .bw-divider { height: 1px; flex: 0 0 auto; background: var(--dsw-alias-border-l1); }
 .bw-section { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .bw-section-title { font-size: 12px; line-height: 18px; font-weight: 500; color: var(--dsw-alias-label-caption); }
- /* Rows wrap instead of truncating: the label grows and may wrap, the value
-    keeps one line, and the hint drops to its own right-aligned line when the
-    row runs out of width. */
+ /* Строки переносятся, а не обрезаются: подпись растёт и может переноситься,
+    значение остаётся в одну строку, а подсказка уходит на отдельную строку
+    с выравниванием вправо, когда строке не хватает ширины. */
  .bw-row {
    display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; min-width: 0;
  }
@@ -220,7 +220,7 @@ window.__ModuleLoader__.load({
       return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(total)
     }
 
-    // --- Shared state between the header chip and the overlay popover ------
+    // --- Общее состояние чипа в шапке и поповера в оверлее ------
 
     const store = {
       open: false,
@@ -292,7 +292,7 @@ window.__ModuleLoader__.load({
       return Number.isFinite(value) && value > 0 ? value : null
     }
 
-    /** Compact header chip: balance in rubles plus the live session cost. */
+    /** Компактный чип в шапке: баланс в рублях и живые затраты сессии. */
     function BalanceChip({ t, useProjection, sessionId }) {
       const projection = typeof useProjection === 'function' ? useProjection('balanceWidgetCost') : undefined
       const [snapshot, setSnapshot] = React.useState(null)
@@ -309,7 +309,7 @@ window.__ModuleLoader__.load({
             const payload = await response.json()
             if (!cancelled) setSnapshot(payload)
           } catch (error) {
-            // Transient network failure: keep the previous snapshot; the next poll retries.
+            // Кратковременный сбой сети: сохранить предыдущий снимок; следующий опрос повторит попытку.
             void error
           }
         }
@@ -389,7 +389,7 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    /** Root-portaled popover with icon header, balance hero, and cost details. */
+    /** Поповер с порталом в корне, шапкой-иконкой, блоком баланса и деталями затрат. */
     function BalancePopover({ t }) {
       const open = useStore(selectOpen)
       const sessionId = useStore(selectSessionId)

@@ -1,56 +1,107 @@
 # dsh-balance-widget
 
-A DeepSeek Harness plugin that adds a balance and session-cost widget to the chat header, immediately to the right of the Team view button.
+Плагин для DeepSeek Harness: компактный виджет баланса и затрат сессии в шапке чата, сразу справа от кнопки Team view.
 
-The chip shows the account balance in rubles, converted at the Central Bank of Russia CNY→RUB rate for the current day, and the current session's estimated cost in rubles. Clicking the chip opens a popover with the balance and its source, the rate and its date, the session cost by model, and the costs of subagent and team-member sessions with a subtree total.
+Чип показывает баланс аккаунта в рублях, пересчитанный по курсу Банка России CNY→RUB на текущий день, и оценку затрат текущей сессии в рублях. По клику открывается поповер: баланс и его источник, курс с датой, затраты сессии по моделям и затраты сессий субагентов и участников команд с итогом по поддереву.
 
-![Balance widget in the session header](docs/preview.svg)
+![Виджет баланса в шапке сессии](docs/preview.svg)
 
-## Installation
+## Установка
 
-Requires DeepSeek Harness `^0.2.3-alpha.3 || ^0.3.0-0` and Node `^22.19.0` or `>=24.0.0`.
+Требуется DeepSeek Harness `^0.2.3-alpha.3 || ^0.3.0-0` и Node `^22.19.0` или `>=24.0.0`.
 
-Install the bundle into the `web` profile with the DSH plugin manager and choose the repository spec:
+Плагин распространяется как бандл (пакет `dsh-balance-widget`). Сборка не требуется: это обычный ESM-пакет, поэтому установка из GitHub не запускает никаких build-скриптов и `allowBuilds` не нужна. Актуальная версия и файлы — на странице [релизов](https://github.com/d1sable-pc/dsh_balance_CNY_RUB/releases).
 
-- In the Web UI, open the plugin manager and install the bundle `github:d1sable-pc/dsh_balance_CNY_RUB`.
-- Or ask an agent session to call `plugin_manager` with `action: "install_bundle"` and `target: "github:d1sable-pc/dsh_balance_CNY_RUB"`.
+### Способ 1 — через интерфейс (рекомендуется)
 
-Then make sure the `dsh-balance-widget` bundle is enabled and reload the Web UI. The plugin exposes no settings; it reads the balance from the existing DSH credentials or DeepSeek account.
+1. Откройте DeepSeek Harness Web.
+2. В боковой панели выберите **Plugins**.
+3. Нажмите **Add plugin** и выберите **Install a third-party plugin**.
+4. В поле **Package name or address** вставьте `github:d1sable-pc/dsh_balance_CNY_RUB`.
+   Чтобы закрепить версию, добавьте тег: `github:d1sable-pc/dsh_balance_CNY_RUB#v1.0.0`.
+5. Нажмите **Install** и дождитесь завершения установки.
+6. Убедитесь, что бандл `dsh-balance-widget` включён (переключатель в списке **Installed plugins**).
+7. Обновите страницу. Виджет появится в шапке чата справа от кнопки Team view.
 
-CLI alternative: `dsh plugin --profile web add github:d1sable-pc/dsh_balance_CNY_RUB`, then select the `dsh-balance-widget` bundle in the plugin manager.
+### Способ 2 — через агента
 
-## Data sources
+Попросите агента установить бандл: он вызовет инструмент `plugin_manager` с `action: "install_bundle"` и `target: "github:d1sable-pc/dsh_balance_CNY_RUB"`. После установки включите бандл `dsh-balance-widget` в **Plugins** и обновите страницу.
 
-- **Balance** — read through the DSH credentials service (`DEEPSEEK_API_KEY`, `https://api.deepseek.com/user/balance`) and the optional signed-in DeepSeek account service. When both answer, the better result wins. No keys are stored.
-- **CNY→RUB rate** — `https://www.cbr-xml-daily.ru/daily_json.js`, with `https://www.cbr.ru/scripts/XML_daily.asp` as the fallback.
-- **Cost** — a local estimate from token usage at DeepSeek list prices (peak and off-peak billing by event time, Chinese 2026 holidays all-day off-peak, legacy rates for retired models, a conservative default for other models). It is not a bill.
+### Способ 3 — из командной строки
 
-The host serves one authenticated route, `GET /plugins/balance-widget/snapshot`, which the browser polls every 30 seconds. Balance and cost snapshots are cached for 30 seconds; the exchange rate is cached for one hour.
-
-## How the cost is computed
-
-Consumption is folded into a session projection, `balanceWidgetCost`, from assistant `usage` records; a retry rolls back the step it replaces. The popover adds every session in the current session's `parentSession` subtree, up to depth 4 and 64 nodes, reading live projections first, cached projections next, and validated logs last. Subagent sessions are labelled with the member name or task title from the `subagent` projection, never with a session id.
-
-## Layout
-
-```
-index.js          host plugin: the cost projection, the snapshot route, the balance and rate readers
-core.js           pure helpers: pricing, usage→cost fold, subtree traversal, balance and rate parsers
-client.js         browser module: the header chip and the popover (dsh.client)
-locale/           en and ru dictionaries
-docs/             DETAIL.md and the preview illustration
-self-check.mjs    offline checks for core helpers, projection fold, and style/locale contracts
-cordis.patch.yml  mounts the plugin row into the profile plugin roster
+```sh
+dsh plugin --profile web add github:d1sable-pc/dsh_balance_CNY_RUB
 ```
 
-## Development
+Затем включите бандл `dsh-balance-widget` в **Plugins**, если он не включился сам, и обновите страницу.
 
-The bundle is plain ESM JavaScript with no build step. Run the offline checks with:
+### Способ 4 — из tarball релиза
+
+Скачайте `dsh-balance-widget-1.0.0.tgz` со страницы релиза и установите его как локальный файл:
+
+```sh
+dsh plugin --profile web add ./dsh-balance-widget-1.0.0.tgz
+```
+
+Путь можно указать абсолютным. Этот способ не обращается к GitHub при установке и подходит для офлайн-машины (зависимость `zod` всё равно скачивается pnpm из npm).
+
+### Проверка установки
+
+- В **Plugins → Installed plugins** бандл `dsh-balance-widget` включён и его строки запущены.
+- В шапке сессии виден чип с балансом; клик открывает поповер.
+- Если виджета нет, обновите страницу и проверьте, что версия DSH удовлетворяет `engines.dsh` из `package.json`; при необходимости перезапустите `dsh web`.
+
+### Обновление
+
+В интерфейсе плагинов удалите бандл (Uninstall) и установите новую версию тем же способом. Из командной строки:
+
+```sh
+dsh plugin --profile web remove dsh-balance-widget
+dsh plugin --profile web add github:d1sable-pc/dsh_balance_CNY_RUB#v1.0.0
+```
+
+Без указания тега pnpm берёт последний коммит ветки `main`; с тегом установка повторяема.
+
+### Удаление
+
+В интерфейсе: **Plugins → dsh-balance-widget → Uninstall**. Из командной строки:
+
+```sh
+dsh plugin --profile web remove dsh-balance-widget
+```
+
+## Источники данных
+
+- **Баланс** — читается через сервис учётных данных DSH (`DEEPSEEK_API_KEY`, `https://api.deepseek.com/user/balance`) и через необязательный сервис аккаунта DeepSeek, если пользователь вошёл. Если отвечают оба, побеждает более полный результат. Ключи нигде не сохраняются.
+- **Курс CNY→RUB** — `https://www.cbr-xml-daily.ru/daily_json.js`, запасной источник — `https://www.cbr.ru/scripts/XML_daily.asp`.
+- **Затраты** — локальная оценка по токенам и официальным ценам DeepSeek: пиковые и непиковые часы по времени события, китайские праздники 2026 года как непиковые весь день, старые тарифы для снятых с продажи моделей, консервативное значение по умолчанию для остальных моделей. Это не счёт.
+
+Хост обслуживает один аутентифицированный маршрут `GET /plugins/balance-widget/snapshot`. Чип запрашивает его раз в 60 секунд, открытый поповер — раз в 30 секунд. Снимки баланса и затрат кешируются на 30 секунд, курс — на один час.
+
+## Как считается стоимость
+
+Расход складывается в проекцию сессии `balanceWidgetCost` из записей `usage` ассистента; при повторе шага его прежний вклад откатывается. Поповер обходит все сессии в поддереве `parentSession` текущей сессии — до глубины 4 и 64 узлов, — читая сначала живые проекции, затем кешированные проекции и в последнюю очередь проверенные журналы. Сессии субагентов подписываются именем участника или названием задачи из проекции `subagent`, но не идентификатором сессии.
+
+## Структура
+
+```
+index.js          хост-плагин: проекция затрат, маршрут снимка, чтение баланса и курса
+core.js           чистые функции: цены, свёртка usage→затраты, обход поддерева, разбор баланса и курса
+client.js         браузерный модуль: чип в шапке и поповер (dsh.client)
+locale/           словари en и ru
+docs/             DETAIL.md и иллюстрация-превью
+self-check.mjs    офлайн-проверки чистых функций, свёртки проекции и контрактов стилей/локали
+cordis.patch.yml  монтирует строку плагина в ростер профиля
+```
+
+## Разработка
+
+Бандл написан на чистом ESM без сборки. Офлайн-проверки:
 
 ```sh
 node self-check.mjs
 ```
 
-## License
+## Лицензия
 
 MIT

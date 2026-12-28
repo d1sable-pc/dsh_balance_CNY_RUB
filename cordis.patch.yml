@@ -1,4 +1,4 @@
-# Mounts the balance-widget row into the profile plugin roster.
+# Монтирует строку balance-widget в ростер плагинов профиля.
 - insert:
     - id: balance-widget
       name: 'dsh-balance-widget'
